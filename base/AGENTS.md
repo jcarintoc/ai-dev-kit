@@ -1,5 +1,9 @@
 # Project Context
 
+## Knowledge Path
+
+- Read [BRAIN.md](BRAIN.md) (`AGENTS.md` -> `BRAIN.md` -> `ROADMAP.md` + `PROJECT-LOGS.md`) for project priorities and decision history.
+
 ## Tech Stack
 
 - **Frontend:** [Run /bootstrap-docs to populate]

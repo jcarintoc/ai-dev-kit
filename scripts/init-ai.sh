@@ -26,19 +26,43 @@ done
 _AI_DEV_KIT_DEFAULT_DIR="$(cd -P "$(dirname "$_ai_src")/.." && pwd)"
 unset _ai_src _ai_dir
 
+_init_ai_copy_tree() {
+  local src_root="$1"
+  local force="$2"
+  local rel
+  local dest
+
+  while IFS= read -r rel; do
+    rel="${rel#./}"
+    dest="./$rel"
+    mkdir -p "$(dirname "$dest")"
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+      if [ "$force" = true ]; then
+        cp "$src_root/$rel" "$dest" || return 1
+      else
+        echo "Preserved existing $rel"
+      fi
+    else
+      cp "$src_root/$rel" "$dest" || return 1
+    fi
+  done < <(cd "$src_root" && find . -type f | sort)
+}
+
 init-ai() {
   local kit_dir="${AI_DEV_KIT_DIR:-$_AI_DEV_KIT_DEFAULT_DIR}"
   local local_only=false
+  local force=false
   local stacks=()
 
   for arg in "$@"; do
     case "$arg" in
       -h|--help)
         cat <<'EOF'
-Usage: init-ai [--local] [stack ...]
+Usage: init-ai [--local] [--force] [stack ...]
 
 Options:
-  --local    Add AI config paths to .git/info/exclude (stealth mode for team repos)
+  --local    Add untracked AI config paths to .git/info/exclude (stealth mode)
+  --force    Overwrite existing AI kit files instead of preserving them
   -h, --help Show this help message
 
 Stacks:
@@ -48,6 +72,9 @@ EOF
         ;;
       --local)
         local_only=true
+        ;;
+      --force)
+        force=true
         ;;
       -*)
         echo "Error: Unknown option '$arg'. Run 'init-ai --help' for usage." >&2
@@ -69,18 +96,29 @@ EOF
     stacks=("nextjs")
   fi
 
-  # 1. Copy base configuration
-  cp -R "$kit_dir/base/." . || return 1
+  local claude_tracked=false
+  if git ls-files --error-unmatch CLAUDE.md >/dev/null 2>&1; then
+    claude_tracked=true
+  fi
+
+  # 1. Copy base configuration without clobbering existing project files
+  _init_ai_copy_tree "$kit_dir/base" "$force" || return 1
 
   # 2. Layer requested stacks and append @imports to CLAUDE.md (idempotently)
   local stack
   local import_line
   for stack in "${stacks[@]}"; do
     if [ -d "$kit_dir/stacks/$stack" ]; then
-      cp -R "$kit_dir/stacks/$stack/." . || return 1
+      _init_ai_copy_tree "$kit_dir/stacks/$stack" "$force" || return 1
       import_line="@.agents/rules/stack-$stack.md"
       if [ -f "$kit_dir/stacks/$stack/.agents/rules/stack-$stack.md" ]; then
-        grep -qxF "$import_line" CLAUDE.md 2>/dev/null || printf '%s\n' "$import_line" >> CLAUDE.md
+        if [ "$claude_tracked" = true ] && [ "$force" = false ]; then
+          if ! grep -qxF "$import_line" CLAUDE.md 2>/dev/null; then
+            echo "Note: Preserved git-tracked CLAUDE.md (not appending $import_line)."
+          fi
+        else
+          grep -qxF "$import_line" CLAUDE.md 2>/dev/null || printf '%s\n' "$import_line" >> CLAUDE.md
+        fi
       fi
     else
       echo "Warning: Stack '$stack' not found in '$kit_dir/stacks/'" >&2
@@ -95,7 +133,7 @@ EOF
     ln -sfn ../.agents/workflows .claude/commands
   fi
 
-  # 4. Stealth mode for existing team repos (hides files from git status)
+  # 4. Stealth mode for existing team repos (hides untracked AI files from git status)
   if [ "$local_only" = true ]; then
     local git_dir
     git_dir=$(git rev-parse --git-dir 2>/dev/null || true)
@@ -103,10 +141,12 @@ EOF
       mkdir -p "$git_dir/info"
       touch "$git_dir/info/exclude"
       local item
-      for item in "AGENTS.md" "CLAUDE.md" ".agents/" ".claude/"; do
-        grep -qxF "$item" "$git_dir/info/exclude" || printf '%s\n' "$item" >> "$git_dir/info/exclude"
+      for item in "AGENTS.md" "CLAUDE.md" "BRAIN.md" "PROJECT-LOGS.md" "ROADMAP.md" ".agents/" ".claude/"; do
+        if [ -z "$(git ls-files -- "$item" 2>/dev/null)" ]; then
+          grep -qxF "$item" "$git_dir/info/exclude" || printf '%s\n' "$item" >> "$git_dir/info/exclude"
+        fi
       done
-      echo "Stealth mode enabled: AI files added to $git_dir/info/exclude"
+      echo "Stealth mode enabled: untracked AI files added to $git_dir/info/exclude"
     else
       echo "Warning: --local requested, but current directory is not inside a git repository." >&2
     fi
