@@ -21,10 +21,21 @@ ai-dev-kit/
 │   └── .agents/
 │       ├── rules/
 │       │   ├── git-conventions.md
-│       │   └── ui-copy.md
+│       │   ├── security-baseline.md
+│       │   ├── ui-copy.md
+│       │   ├── ui-states.md
+│       │   └── vibe-guardrails.md
 │       └── workflows/
 │           ├── bootstrap-docs.md
 │           └── feature-plan.md
+├── rules/                               # Optional per-project rules (install via -r / --rules)
+│   ├── component-architecture.md
+│   ├── react-hook-form.md
+│   ├── react-testing-library.md
+│   ├── supabase-rls.md
+│   ├── typescript-strict.md
+│   ├── vitest.md
+│   └── zod-validation.md
 ├── stacks/
 │   ├── express/.agents/rules/stack-express.md
 │   ├── fastapi/.agents/rules/stack-fastapi.md
@@ -63,20 +74,23 @@ source "/path/to/ai-dev-kit/scripts/init-ai.sh"
 Run inside any project root:
 
 ```bash
-# List available stacks and optional skills
+# List available stacks, optional rules, and optional skills
 init-ai list
 
-# Auto-detect stacks and optional skills from package.json / pyproject.toml / requirements.txt
+# Auto-detect stacks, optional rules, and optional skills from package.json / pyproject.toml / requirements.txt
 init-ai --auto
 
-# Default (base + nextjs, no optional skills)
+# Default (base + nextjs, no optional rules or skills)
 init-ai
 
 # Skip creating BRAIN.md, PROJECT-LOGS.md, and ROADMAP.md
 init-ai --no-memory nextjs
 
-# Multiple stacks + optional library skills
-init-ai nextjs --skills supabase,stripe
+# Multiple stacks + optional rules + optional library skills
+init-ai nextjs -r typescript-strict supabase-rls -s supabase
+
+# Install only optional rules (no AGENTS.md, BRAIN.md, ROADMAP.md, or workflows)
+init-ai -r typescript-strict, zod-validation
 
 # Install only optional skills (no AGENTS.md, BRAIN.md, ROADMAP.md, rules, or workflows)
 init-ai --skills supabase,prisma
