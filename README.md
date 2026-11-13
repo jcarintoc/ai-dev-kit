@@ -31,6 +31,11 @@ ai-dev-kit/
 │   ├── express/.agents/rules/stack-express.md
 │   ├── fastapi/.agents/rules/stack-fastapi.md
 │   └── nextjs/.agents/rules/stack-nextjs.md
+├── skills/                              # Optional per-project skills (not installed by default)
+│   ├── prisma/SKILL.md
+│   ├── stripe/SKILL.md
+│   ├── supabase/SKILL.md
+│   └── tanstack-query/SKILL.md
 └── scripts/
     ├── init-ai.sh
     └── setup-global.sh
@@ -57,14 +62,20 @@ source "/path/to/ai-dev-kit/scripts/init-ai.sh"
 Run inside any project root:
 
 ```bash
-# Default (base + nextjs)
+# List available stacks and optional skills
+init-ai --list
+
+# Default (base + nextjs, no optional skills)
 init-ai
 
-# Multiple stacks
-init-ai nextjs fastapi
+# Multiple stacks + optional library skills
+init-ai nextjs --skills supabase,stripe
+
+# Install only optional skills (no AGENTS.md, BRAIN.md, ROADMAP.md, rules, or workflows)
+init-ai --skills supabase,prisma
 
 # Stealth mode for existing team repositories (preserves existing files, hides new ones in .git/info/exclude)
-init-ai --local nextjs express
+init-ai --local nextjs express --skill supabase
 
 # Force overwrite existing kit files if needed
 init-ai --force
