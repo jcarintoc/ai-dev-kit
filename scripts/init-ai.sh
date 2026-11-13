@@ -2,9 +2,8 @@
 # Dual-agent project initializer for Antigravity/Gemini and Claude Code.
 # Usage:
 #   source /path/to/ai-dev-kit/scripts/init-ai.sh
-#   init-ai [--local] [stack ...]
-# Or run directly:
-#   /path/to/ai-dev-kit/scripts/init-ai.sh [--local] [stack ...]
+#   init-ai [options] [stack ...]
+#   init-ai status | update | list
 
 if [ -n "${BASH_SOURCE[0]:-}" ]; then
   _ai_src="${BASH_SOURCE[0]}"
@@ -26,15 +25,43 @@ done
 _AI_DEV_KIT_DEFAULT_DIR="$(cd -P "$(dirname "$_ai_src")/.." && pwd)"
 unset _ai_src _ai_dir
 
+# When sourced into an interactive shell, define a thin dispatcher so future
+# edits to scripts/init-ai.sh take effect without re-sourcing ~/.zshrc.
+_ai_is_sourced=false
+if [ -n "${BASH_SOURCE[0]:-}" ]; then
+  [ "${BASH_SOURCE[0]}" != "$0" ] && _ai_is_sourced=true
+elif [ -n "${ZSH_EVAL_CONTEXT:-}" ]; then
+  case "$ZSH_EVAL_CONTEXT" in
+    *:file*) _ai_is_sourced=true ;;
+  esac
+fi
+
+if [ "$_ai_is_sourced" = true ]; then
+  unset _ai_is_sourced
+  init-ai() {
+    "${AI_DEV_KIT_DIR:-$_AI_DEV_KIT_DEFAULT_DIR}/scripts/init-ai.sh" "$@"
+  }
+  return 0
+fi
+unset _ai_is_sourced
+
 _init_ai_copy_tree() {
   local src_root="$1"
   local force="$2"
   local dest_root="${3:-.}"
+  local skip_pattern="${4:-}"
   local rel
   local dest
 
   while IFS= read -r rel; do
     rel="${rel#./}"
+    if [ -n "$skip_pattern" ]; then
+      case "$rel" in
+        BRAIN.md|PROJECT-LOGS.md|ROADMAP.md)
+          continue
+          ;;
+      esac
+    fi
     dest="$dest_root/$rel"
     mkdir -p "$(dirname "$dest")"
     if [ -e "$dest" ] || [ -L "$dest" ]; then
@@ -49,14 +76,48 @@ _init_ai_copy_tree() {
   done < <(cd "$src_root" && find . -type f | sort)
 }
 
+_init_ai_link_items_into_dir() {
+  local src_dir="$1"
+  local dest_dir="$2"
+  local rel_prefix="$3"
+  local force="$4"
+  local entry
+  local name
+  local dest_item
+
+  [ -d "$src_dir" ] || return 0
+  for entry in "$src_dir"/*; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    dest_item="$dest_dir/$name"
+    if [ -L "$dest_item" ]; then
+      if [ "$(readlink "$dest_item")" = "$rel_prefix/$name" ]; then
+        continue
+      fi
+      if [ "$force" = false ]; then
+        echo "Preserved existing symlink $dest_item"
+        continue
+      fi
+    elif [ -e "$dest_item" ]; then
+      if [ "$force" = false ]; then
+        echo "Preserved existing $dest_item"
+        continue
+      fi
+      rm -rf "$dest_item"
+    fi
+    ln -sfn "$rel_prefix/$name" "$dest_item"
+  done
+}
+
 _init_ai_link_bridge() {
   local target="$1"
   local link_path="$2"
-  local force="$3"
+  local src_dir="$3"
+  local force="$4"
 
   mkdir -p "$(dirname "$link_path")"
   if [ -d "$link_path" ] && [ ! -L "$link_path" ]; then
-    echo "Warning: $link_path is an existing directory; skipping symlink to avoid overwriting it." >&2
+    _init_ai_link_items_into_dir "$src_dir" "$link_path" "../$target" "$force"
     return 0
   fi
   if [ -L "$link_path" ]; then
@@ -67,9 +128,11 @@ _init_ai_link_bridge() {
       echo "Preserved existing symlink $link_path"
       return 0
     fi
-  elif [ -e "$link_path" ] && [ "$force" = false ]; then
-    echo "Preserved existing $link_path"
-    return 0
+  elif [ -e "$link_path" ]; then
+    if [ "$force" = false ]; then
+      echo "Preserved existing $link_path"
+      return 0
+    fi
   fi
   ln -sfn "$target" "$link_path"
 }
@@ -110,99 +173,347 @@ _init_ai_list() {
   fi
 }
 
-init-ai() {
+_init_ai_has_item() {
+  local needle="$1"
+  shift
+  local item
+  for item in "$@"; do
+    [ "$item" = "$needle" ] && return 0
+  done
+  return 1
+}
+
+_init_ai_detect() {
+  local kit_dir="$1"
+  _DETECTED_STACKS=()
+  _DETECTED_SKILLS=()
+
+  if [ -f package.json ]; then
+    if grep -q '"next"' package.json 2>/dev/null || [ -f next.config.js ] || [ -f next.config.mjs ] || [ -f next.config.ts ]; then
+      [ -d "$kit_dir/stacks/nextjs" ] && _DETECTED_STACKS+=("nextjs")
+    fi
+    if grep -q '"express"' package.json 2>/dev/null; then
+      [ -d "$kit_dir/stacks/express" ] && _DETECTED_STACKS+=("express")
+    fi
+    if grep -qE '"(@supabase/|supabase)' package.json 2>/dev/null || [ -d supabase ]; then
+      [ -d "$kit_dir/skills/supabase" ] && _DETECTED_SKILLS+=("supabase")
+    fi
+    if grep -qE '"(@prisma/client|prisma)"' package.json 2>/dev/null || [ -f prisma/schema.prisma ]; then
+      [ -d "$kit_dir/skills/prisma" ] && _DETECTED_SKILLS+=("prisma")
+    fi
+    if grep -q '"stripe"' package.json 2>/dev/null; then
+      [ -d "$kit_dir/skills/stripe" ] && _DETECTED_SKILLS+=("stripe")
+    fi
+    if grep -q '"@tanstack/react-query"' package.json 2>/dev/null; then
+      [ -d "$kit_dir/skills/tanstack-query" ] && _DETECTED_SKILLS+=("tanstack-query")
+    fi
+  fi
+
+  if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
+    if grep -qi 'fastapi' pyproject.toml requirements.txt 2>/dev/null; then
+      [ -d "$kit_dir/stacks/fastapi" ] && _DETECTED_STACKS+=("fastapi")
+    fi
+    if grep -qi 'stripe' pyproject.toml requirements.txt 2>/dev/null; then
+      if [ -d "$kit_dir/skills/stripe" ] && ! _init_ai_has_item "stripe" "${_DETECTED_SKILLS[@]}"; then
+        _DETECTED_SKILLS+=("stripe")
+      fi
+    fi
+  fi
+}
+
+_init_ai_update_file() {
+  local src="$1"
+  local dest="$2"
+  local label="$3"
+
+  [ -f "$src" ] || return 0
+  if [ ! -e "$dest" ]; then
+    return 0
+  fi
+  if cmp -s "$src" "$dest"; then
+    echo "Up to date: $label"
+  else
+    cp "$src" "$dest" || return 1
+    echo "Updated: $label"
+  fi
+}
+
+_init_ai_update() {
+  local kit_dir="$1"
+  local dir
+  local name
+  local file
+  local rel
+
+  echo "Updating kit-managed files (project docs AGENTS.md, CLAUDE.md, BRAIN.md, PROJECT-LOGS.md, ROADMAP.md are untouched)..."
+
+  for rel in ".agents/rules/git-conventions.md" ".agents/rules/ui-copy.md" ".agents/workflows/bootstrap-docs.md" ".agents/workflows/feature-plan.md"; do
+    _init_ai_update_file "$kit_dir/base/$rel" "./$rel" "$rel" || return 1
+  done
+
+  if [ -d "$kit_dir/stacks" ]; then
+    for dir in "$kit_dir"/stacks/*/; do
+      [ -d "$dir" ] || continue
+      name="$(basename "$dir")"
+      rel=".agents/rules/stack-$name.md"
+      _init_ai_update_file "$dir/$rel" "./$rel" "$rel" || return 1
+    done
+  fi
+
+  if [ -d ".agents/skills" ] && [ -d "$kit_dir/skills" ]; then
+    for dir in ".agents/skills"/*/; do
+      [ -d "$dir" ] || continue
+      name="$(basename "$dir")"
+      if [ -d "$kit_dir/skills/$name" ]; then
+        while IFS= read -r file; do
+          file="${file#./}"
+          mkdir -p ".agents/skills/$name/$(dirname "$file")"
+          if [ -e ".agents/skills/$name/$file" ]; then
+            _init_ai_update_file "$kit_dir/skills/$name/$file" ".agents/skills/$name/$file" ".agents/skills/$name/$file" || return 1
+          else
+            cp "$kit_dir/skills/$name/$file" ".agents/skills/$name/$file" || return 1
+            echo "Added: .agents/skills/$name/$file"
+          fi
+        done < <(cd "$kit_dir/skills/$name" && find . -type f | sort)
+      fi
+    done
+  fi
+}
+
+_init_ai_status() {
+  local f
+  local found=0
+  local git_dir
+
+  echo "AI Dev Kit Status ($(pwd)):"
+  echo ""
+  echo "Project docs:"
+  for f in "AGENTS.md" "CLAUDE.md" "BRAIN.md" "PROJECT-LOGS.md" "ROADMAP.md"; do
+    if [ -e "$f" ]; then
+      echo "  [present] $f"
+    else
+      echo "  [missing] $f"
+    fi
+  done
+
+  echo ""
+  echo "Rules (.agents/rules/):"
+  found=0
+  for f in .agents/rules/*.md; do
+    [ -e "$f" ] || continue
+    echo "  - $(basename "$f")"
+    found=1
+  done
+  [ "$found" -eq 0 ] && echo "  (none)"
+
+  echo ""
+  echo "Workflows (.agents/workflows/):"
+  found=0
+  for f in .agents/workflows/*.md; do
+    [ -e "$f" ] || continue
+    echo "  - $(basename "$f")"
+    found=1
+  done
+  [ "$found" -eq 0 ] && echo "  (none)"
+
+  echo ""
+  echo "Project skills (.agents/skills/):"
+  found=0
+  for f in .agents/skills/*/; do
+    [ -d "$f" ] || continue
+    echo "  - $(basename "$f")"
+    found=1
+  done
+  [ "$found" -eq 0 ] && echo "  (none)"
+
+  echo ""
+  echo "Claude Code bridges:"
+  for f in ".claude/commands" ".claude/skills"; do
+    if [ -L "$f" ]; then
+      echo "  [symlink] $f -> $(readlink "$f")"
+    elif [ -d "$f" ]; then
+      echo "  [dir]     $f (per-item links supported)"
+    else
+      echo "  [missing] $f"
+    fi
+  done
+
+  git_dir=$(git rev-parse --git-dir 2>/dev/null || true)
+  if [ -n "$git_dir" ]; then
+    echo ""
+    if [ -f "$git_dir/info/exclude" ] && grep -qxF ".agents/" "$git_dir/info/exclude" 2>/dev/null; then
+      echo "Git stealth mode: active ($git_dir/info/exclude)"
+    else
+      echo "Git stealth mode: inactive"
+    fi
+  fi
+}
+
+_init_ai_strip_knowledge_path() {
+  local target_file="$1"
+  local tmp_file
+  [ -f "$target_file" ] || return 0
+  tmp_file="$(mktemp "${TMPDIR:-/tmp}/init-ai-agents.XXXXXX")" || return 1
+  awk '
+    /^## Knowledge Path$/ { skip=1; next }
+    skip && /^## / { skip=0 }
+    !skip { print }
+  ' "$target_file" > "$tmp_file" && mv "$tmp_file" "$target_file"
+}
+
+_init_ai_parse_skill_list() {
+  local raw="$1"
+  local rest="$raw"
+  local item
+
+  _PARSED_SKILLS=()
+  _EXPECT_MORE_SKILLS=false
+  case "$raw" in
+    *,) _EXPECT_MORE_SKILLS=true ;;
+  esac
+
+  while [ -n "$rest" ]; do
+    case "$rest" in
+      *,*)
+        item="${rest%%,*}"
+        rest="${rest#*,}"
+        ;;
+      *)
+        item="$rest"
+        rest=""
+        ;;
+    esac
+    [ -n "$item" ] && _PARSED_SKILLS+=("$item")
+  done
+}
+
+_init_ai_main() {
   local kit_dir="${AI_DEV_KIT_DIR:-$_AI_DEV_KIT_DEFAULT_DIR}"
   local local_only=false
   local force=false
-  local list_only=false
+  local no_memory=false
+  local auto_detect=false
+  local mode="init"
   local stacks=()
   local skills=()
-  local raw_skills
-  local rest
+  local _PARSED_SKILLS=()
+  local _EXPECT_MORE_SKILLS=false
+  local in_skills_arg=false
   local item
 
+  if [ $# -gt 0 ]; then
+    case "$1" in
+      list|status|update)
+        mode="$1"
+        shift
+        ;;
+    esac
+  fi
+
   while [ $# -gt 0 ]; do
+    if [ "$_EXPECT_MORE_SKILLS" = true ]; then
+      case "$1" in
+        -*)
+          echo "Error: Trailing comma in --skills requires another skill name before '$1'." >&2
+          return 1
+          ;;
+      esac
+      _init_ai_parse_skill_list "$1"
+      skills+=("${_PARSED_SKILLS[@]}")
+      shift
+      continue
+    fi
+
     case "$1" in
       -h|--help)
         cat <<'EOF'
-Usage: init-ai [--local] [--force] [--skill <name>] [--skills <a,b>] [stack ...]
-       init-ai --list
+Usage: init-ai [--local] [--no-memory] [--auto] [--force] [--skill <name>] [--skills <a,b>] [stack ...]
+       init-ai list | --list
+       init-ai status | --status
+       init-ai update
+
+Commands:
+  list, --list      List available stacks and optional skills
+  status, --status  Show installed docs, rules, workflows, skills, and Claude bridges
+  update            Update kit-managed rules, workflows, and skills without touching project docs
 
 Options:
   --local           Add untracked AI config paths to .git/info/exclude (stealth mode)
+  --no-memory       Skip creating BRAIN.md, PROJECT-LOGS.md, and ROADMAP.md
+  --auto            Auto-detect stacks and optional skills from project manifests
   --force           Overwrite existing AI kit files instead of preserving them
   --skill, -s NAME  Install an optional project skill from skills/ (repeatable)
   --skills NAMES    Install comma-separated optional project skills
-  --list, -l        List available stacks and optional skills
   -h, --help        Show this help message
 
 Stacks:
-  Defaults to "nextjs" when no stacks and no skills are specified.
+  Defaults to "nextjs" when no stacks, no skills, and no --auto are specified.
 EOF
         return 0
         ;;
       -l|--list)
-        list_only=true
+        mode="list"
+        in_skills_arg=false
+        ;;
+      --status)
+        mode="status"
+        in_skills_arg=false
         ;;
       --local)
         local_only=true
+        in_skills_arg=false
+        ;;
+      --no-memory)
+        no_memory=true
+        in_skills_arg=false
+        ;;
+      --auto)
+        auto_detect=true
+        in_skills_arg=false
         ;;
       --force)
         force=true
+        in_skills_arg=false
         ;;
       -s|--skill|--skills)
         if [ $# -lt 2 ] || [ -z "$2" ]; then
           echo "Error: '$1' requires a skill name or comma-separated list." >&2
           return 1
         fi
-        raw_skills="$2"
         shift
-        rest="$raw_skills"
-        while [ -n "$rest" ]; do
-          case "$rest" in
-            *,*)
-              item="${rest%%,*}"
-              rest="${rest#*,}"
-              ;;
-            *)
-              item="$rest"
-              rest=""
-              ;;
-          esac
-          [ -n "$item" ] && skills+=("$item")
-        done
+        _init_ai_parse_skill_list "$1"
+        skills+=("${_PARSED_SKILLS[@]}")
+        in_skills_arg=true
         ;;
       --skill=*|--skills=*)
-        raw_skills="${1#*=}"
-        if [ -z "$raw_skills" ]; then
+        if [ -z "${1#*=}" ]; then
           echo "Error: '${1%%=*}=' requires a skill name." >&2
           return 1
         fi
-        rest="$raw_skills"
-        while [ -n "$rest" ]; do
-          case "$rest" in
-            *,*)
-              item="${rest%%,*}"
-              rest="${rest#*,}"
-              ;;
-            *)
-              item="$rest"
-              rest=""
-              ;;
-          esac
-          [ -n "$item" ] && skills+=("$item")
-        done
+        _init_ai_parse_skill_list "${1#*=}"
+        skills+=("${_PARSED_SKILLS[@]}")
+        in_skills_arg=true
         ;;
       -*)
         echo "Error: Unknown option '$1'. Run 'init-ai --help' for usage." >&2
         return 1
         ;;
       *)
-        stacks+=("$1")
+        if [ "$in_skills_arg" = true ] && [ ! -d "$kit_dir/stacks/$1" ] && [ -d "$kit_dir/skills/$1" ]; then
+          skills+=("$1")
+        else
+          in_skills_arg=false
+          stacks+=("$1")
+        fi
         ;;
     esac
     shift
   done
+
+  if [ "$_EXPECT_MORE_SKILLS" = true ]; then
+    echo "Error: Trailing comma in --skills requires another skill name." >&2
+    return 1
+  fi
 
   if [ ! -d "$kit_dir/base" ]; then
     echo "Error: ai-dev-kit base directory not found at '$kit_dir/base'." >&2
@@ -210,12 +521,38 @@ EOF
     return 1
   fi
 
-  if [ "$list_only" = true ]; then
-    _init_ai_list "$kit_dir"
-    return 0
-  fi
+  case "$mode" in
+    list)
+      _init_ai_list "$kit_dir"
+      return 0
+      ;;
+    status)
+      _init_ai_status
+      return 0
+      ;;
+    update)
+      _init_ai_update "$kit_dir"
+      return $?
+      ;;
+  esac
 
-  if [ ${#stacks[@]} -eq 0 ] && [ ${#skills[@]} -eq 0 ]; then
+  if [ "$auto_detect" = true ]; then
+    local _DETECTED_STACKS=()
+    local _DETECTED_SKILLS=()
+    _init_ai_detect "$kit_dir"
+    for item in "${_DETECTED_STACKS[@]}"; do
+      _init_ai_has_item "$item" "${stacks[@]}" || stacks+=("$item")
+    done
+    for item in "${_DETECTED_SKILLS[@]}"; do
+      _init_ai_has_item "$item" "${skills[@]}" || skills+=("$item")
+    done
+    if [ ${#stacks[@]} -eq 0 ] && [ ${#skills[@]} -eq 0 ]; then
+      echo "Auto-detect found no matching manifest dependencies; defaulting to stack: nextjs"
+      stacks=("nextjs")
+    else
+      echo "Auto-detected stacks: ${stacks[*]:-(none)} | skills: ${skills[*]:-(none)}"
+    fi
+  elif [ ${#stacks[@]} -eq 0 ] && [ ${#skills[@]} -eq 0 ]; then
     stacks=("nextjs")
   fi
 
@@ -229,9 +566,19 @@ EOF
     claude_existed=true
   fi
 
+  local agents_existed=false
+  if [ -e AGENTS.md ] || [ -L AGENTS.md ]; then
+    agents_existed=true
+  fi
+
   # 1. Copy base configuration only when initializing stacks (skip in skills-only mode)
   if [ "$include_base" = true ]; then
-    _init_ai_copy_tree "$kit_dir/base" "$force" "." || return 1
+    local skip_memory=""
+    [ "$no_memory" = true ] && skip_memory="no-memory"
+    _init_ai_copy_tree "$kit_dir/base" "$force" "." "$skip_memory" || return 1
+    if [ "$no_memory" = true ] && { [ "$agents_existed" = false ] || [ "$force" = true ]; }; then
+      _init_ai_strip_knowledge_path "AGENTS.md" || return 1
+    fi
   fi
 
   # 2. Layer requested stacks and append @imports only to newly created CLAUDE.md
@@ -271,12 +618,12 @@ EOF
     installed_skills+=("$skill")
   done
 
-  # 4. Bridge workflows and optional skills to Claude Code without clobbering existing targets
+  # 4. Bridge workflows and optional skills to Claude Code (with per-item fallback for existing dirs)
   if [ "$include_base" = true ]; then
-    _init_ai_link_bridge "../.agents/workflows" ".claude/commands" "$force"
+    _init_ai_link_bridge "../.agents/workflows" ".claude/commands" ".agents/workflows" "$force"
   fi
   if [ -d .agents/skills ]; then
-    _init_ai_link_bridge "../.agents/skills" ".claude/skills" "$force"
+    _init_ai_link_bridge "../.agents/skills" ".claude/skills" ".agents/skills" "$force"
   fi
 
   # 5. Stealth mode for existing team repos (hides untracked AI files from git status)
@@ -288,7 +635,11 @@ EOF
       touch "$git_dir/info/exclude"
       local exclude_items=(".agents/" ".claude/")
       if [ "$include_base" = true ]; then
-        exclude_items=("AGENTS.md" "CLAUDE.md" "BRAIN.md" "PROJECT-LOGS.md" "ROADMAP.md" ".agents/" ".claude/")
+        if [ "$no_memory" = true ]; then
+          exclude_items=("AGENTS.md" "CLAUDE.md" ".agents/" ".claude/")
+        else
+          exclude_items=("AGENTS.md" "CLAUDE.md" "BRAIN.md" "PROJECT-LOGS.md" "ROADMAP.md" ".agents/" ".claude/")
+        fi
       fi
       for item in "${exclude_items[@]}"; do
         if [ -z "$(git ls-files -- "$item" 2>/dev/null)" ]; then
@@ -312,14 +663,4 @@ EOF
   fi
 }
 
-# Execute directly if invoked as a script rather than sourced (supports bash & zsh)
-if [ -n "${BASH_SOURCE[0]:-}" ]; then
-  if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-    init-ai "$@"
-  fi
-elif [ -n "${ZSH_EVAL_CONTEXT:-}" ]; then
-  case "$ZSH_EVAL_CONTEXT" in
-    *:file*) ;;
-    *) init-ai "$@" ;;
-  esac
-fi
+_init_ai_main "$@"

@@ -9,11 +9,9 @@ ai-dev-kit/
 ├── global/
 │   ├── CLAUDE.md
 │   └── skills/
-│       ├── code-review/SKILL.md
 │       ├── db-migration/SKILL.md
 │       ├── project-logs/SKILL.md
-│       ├── roadmap/SKILL.md
-│       └── ui-polish/SKILL.md
+│       └── roadmap/SKILL.md
 ├── base/
 │   ├── AGENTS.md
 │   ├── BRAIN.md
@@ -47,6 +45,9 @@ Link global skills and `CLAUDE.md` into `~/.agents` and `~/.claude`:
 
 ```bash
 ./scripts/setup-global.sh
+
+# If you already have skills or a CLAUDE.md in ~/.agents or ~/.claude:
+./scripts/setup-global.sh --merge
 ```
 
 Add `init-ai` to `~/.zshrc` (or `~/.bashrc`):
@@ -63,10 +64,16 @@ Run inside any project root:
 
 ```bash
 # List available stacks and optional skills
-init-ai --list
+init-ai list
+
+# Auto-detect stacks and optional skills from package.json / pyproject.toml / requirements.txt
+init-ai --auto
 
 # Default (base + nextjs, no optional skills)
 init-ai
+
+# Skip creating BRAIN.md, PROJECT-LOGS.md, and ROADMAP.md
+init-ai --no-memory nextjs
 
 # Multiple stacks + optional library skills
 init-ai nextjs --skills supabase,stripe
@@ -77,10 +84,16 @@ init-ai --skills supabase,prisma
 # Stealth mode for existing team repositories (preserves existing files, hides new ones in .git/info/exclude)
 init-ai --local nextjs express --skill supabase
 
+# Inspect installed docs, rules, workflows, skills, and bridges
+init-ai status
+
+# Update kit-managed rules, workflows, and skills without touching AGENTS.md / BRAIN.md / ROADMAP.md / PROJECT-LOGS.md
+init-ai update
+
 # Force overwrite existing kit files if needed
 init-ai --force
 ```
 
-Existing `AGENTS.md`, `CLAUDE.md`, `BRAIN.md`, `PROJECT-LOGS.md`, `ROADMAP.md`, and `.agents/` files are preserved by default unless `--force` is passed.
+Existing `AGENTS.md`, `CLAUDE.md`, `BRAIN.md`, `PROJECT-LOGS.md`, `ROADMAP.md`, and `.agents/` files are preserved by default unless `--force` is passed. If `.claude/commands` or `.claude/skills` is already a real directory, `init-ai` links individual items into it instead of overwriting the folder.
 
 After initializing a repository, run `/bootstrap-docs` to inspect the codebase and populate `AGENTS.md`.
