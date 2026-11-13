@@ -57,7 +57,7 @@ Guidelines for integrating TanStack Query, Router, and Start together effectivel
 
 ## How to Use
 
-Each rule file in the `rules/` directory contains:
+Each rule file in the `references/` directory contains:
 1. **Explanation** — Why this pattern matters
 2. **Bad Example** — Anti-pattern to avoid
 3. **Good Example** — Recommended implementation
@@ -65,4 +65,4 @@ Each rule file in the `rules/` directory contains:
 
 ## Full Reference
 
-See individual rule files in `rules/` directory for detailed guidance and code examples.
+See individual rule files in `references/` directory for detailed guidance and code examples.
