@@ -243,6 +243,12 @@ _init_ai_detect() {
     if grep -q '"@tanstack/react-query"' package.json 2>/dev/null; then
       [ -d "$kit_dir/skills/tanstack-query" ] && _DETECTED_SKILLS+=("tanstack-query")
     fi
+    if grep -qE '"(electron|electron-vite|@electron-forge/cli)"' package.json 2>/dev/null; then
+      [ -f "$kit_dir/rules/electron-renderer.md" ] && _DETECTED_RULES+=("electron-renderer")
+      [ -f "$kit_dir/rules/electron-ipc-security.md" ] && _DETECTED_RULES+=("electron-ipc-security")
+      [ -d "$kit_dir/skills/electron-ipc-bridge" ] && _DETECTED_SKILLS+=("electron-ipc-bridge")
+      [ -d "$kit_dir/skills/electron-packaging-hardening" ] && _DETECTED_SKILLS+=("electron-packaging-hardening")
+    fi
   fi
 
   if [ -f pyproject.toml ] || [ -f requirements.txt ]; then

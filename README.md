@@ -30,6 +30,8 @@ ai-dev-kit/
 │           └── feature-plan.md
 ├── rules/                               # Optional per-project rules (install via -r / --rules)
 │   ├── component-architecture.md
+│   ├── electron-ipc-security.md
+│   ├── electron-renderer.md
 │   ├── react-hook-form.md
 │   ├── react-testing-library.md
 │   ├── supabase-rls.md
@@ -41,10 +43,14 @@ ai-dev-kit/
 │   ├── fastapi/.agents/rules/stack-fastapi.md
 │   └── nextjs/.agents/rules/stack-nextjs.md
 ├── skills/                              # Optional per-project skills (not installed by default)
-│   ├── prisma/SKILL.md
-│   ├── stripe/SKILL.md
+│   ├── electron-ipc-bridge/SKILL.md
+│   ├── electron-packaging-hardening/SKILL.md
 │   ├── supabase/SKILL.md
-│   └── tanstack-query/SKILL.md
+│   ├── supabase-postgres-best-practices/SKILL.md
+│   ├── tanstack-integration-best-practices/SKILL.md
+│   ├── tanstack-query-best-practices/SKILL.md
+│   ├── tanstack-router-best-practices/SKILL.md
+│   └── tanstack-start-best-practices/SKILL.md
 └── scripts/
     ├── init-ai.sh
     └── setup-global.sh
