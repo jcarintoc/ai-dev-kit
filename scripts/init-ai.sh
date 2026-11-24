@@ -137,53 +137,73 @@ _init_ai_link_bridge() {
   ln -sfn "$target" "$link_path"
 }
 
+_init_ai_print_entry() {
+  local name="$1"
+  local desc="$2"
+
+  desc="${desc#\"}"
+  desc="${desc%\"}"
+  desc="${desc#\'}"
+  desc="${desc%\'}"
+
+  if [ "${#desc}" -gt 105 ]; then
+    desc="$(printf '%s' "$desc" | awk '{
+      if (length($0) > 105) {
+        s = substr($0, 1, 102)
+        sub(/[^ ]*$/, "", s)
+        sub(/[ ,;:.]+$/, "", s)
+        print s "..."
+      } else {
+        print $0
+      }
+    }')"
+  fi
+
+  if [ -t 1 ]; then
+    printf '  \033[1;36m%s\033[0m\n' "- $name"
+  else
+    printf '  - %s\n' "$name"
+  fi
+  if [ -n "$desc" ]; then
+    printf '    %s\n' "$desc"
+  fi
+}
+
 _init_ai_list() {
   local kit_dir="$1"
   local dir
   local name
   local desc
 
-  echo "Available stacks (use: init-ai <stack ...>):"
+  echo "Stacks (init-ai <stack ...>):"
   if [ -d "$kit_dir/stacks" ]; then
     for dir in "$kit_dir"/stacks/*/; do
       [ -d "$dir" ] || continue
       name="$(basename "$dir")"
       desc="$(sed -n 's/^description: //p' "$dir/.agents/rules/stack-$name.md" 2>/dev/null | head -n 1)"
-      if [ -n "$desc" ]; then
-        printf '  %-16s %s\n' "$name" "$desc"
-      else
-        printf '  %s\n' "$name"
-      fi
+      _init_ai_print_entry "$name" "$desc"
     done
   fi
 
   echo ""
-  echo "Available optional rules (use: init-ai -r <name> or --rules a,b):"
+  echo "Optional Rules (init-ai -r <name ...>):"
   if [ -d "$kit_dir/rules" ]; then
     for dir in "$kit_dir"/rules/*.md; do
       [ -f "$dir" ] || continue
       name="$(basename "$dir" .md)"
       desc="$(sed -n 's/^description: //p' "$dir" 2>/dev/null | head -n 1)"
-      if [ -n "$desc" ]; then
-        printf '  %-24s %s\n' "$name" "$desc"
-      else
-        printf '  %s\n' "$name"
-      fi
+      _init_ai_print_entry "$name" "$desc"
     done
   fi
 
   echo ""
-  echo "Available optional skills (use: init-ai --skill <name> or --skills a,b):"
+  echo "Optional Skills (init-ai -s <name ...>):"
   if [ -d "$kit_dir/skills" ]; then
     for dir in "$kit_dir"/skills/*/; do
       [ -d "$dir" ] || continue
       name="$(basename "$dir")"
       desc="$(sed -n 's/^description: //p' "$dir/SKILL.md" 2>/dev/null | head -n 1)"
-      if [ -n "$desc" ]; then
-        printf '  %-16s %s\n' "$name" "$desc"
-      else
-        printf '  %s\n' "$name"
-      fi
+      _init_ai_print_entry "$name" "$desc"
     done
   fi
 }
