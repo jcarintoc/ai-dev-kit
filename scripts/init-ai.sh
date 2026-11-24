@@ -211,6 +211,8 @@ _init_ai_detect() {
   if [ -f package.json ]; then
     if grep -q '"next"' package.json 2>/dev/null || [ -f next.config.js ] || [ -f next.config.mjs ] || [ -f next.config.ts ]; then
       [ -d "$kit_dir/stacks/nextjs" ] && _DETECTED_STACKS+=("nextjs")
+    elif grep -q '"react"' package.json 2>/dev/null && { grep -q '"vite"' package.json 2>/dev/null || [ -f vite.config.ts ] || [ -f vite.config.js ] || [ -f vite.config.mts ] || [ -f vite.config.mjs ]; }; then
+      [ -d "$kit_dir/stacks/react-vite" ] && _DETECTED_STACKS+=("react-vite")
     fi
     if grep -q '"express"' package.json 2>/dev/null; then
       [ -d "$kit_dir/stacks/express" ] && _DETECTED_STACKS+=("express")

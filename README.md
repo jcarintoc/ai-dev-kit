@@ -43,7 +43,8 @@ ai-dev-kit/
 ├── stacks/
 │   ├── express/.agents/rules/stack-express.md
 │   ├── fastapi/.agents/rules/stack-fastapi.md
-│   └── nextjs/.agents/rules/stack-nextjs.md
+│   ├── nextjs/.agents/rules/stack-nextjs.md
+│   └── react-vite/.agents/rules/stack-react-vite.md
 ├── skills/                              # Optional per-project skills (not installed by default)
 │   ├── electron-ipc-bridge/SKILL.md
 │   ├── electron-packaging-hardening/SKILL.md
