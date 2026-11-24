@@ -35,6 +35,8 @@ ai-dev-kit/
 │   ├── react-hook-form.md
 │   ├── react-testing-library.md
 │   ├── supabase-rls.md
+│   ├── tauri-frontend.md
+│   ├── tauri-rust-security.md
 │   ├── typescript-strict.md
 │   ├── vitest.md
 │   └── zod-validation.md
@@ -50,7 +52,9 @@ ai-dev-kit/
 │   ├── tanstack-integration-best-practices/SKILL.md
 │   ├── tanstack-query-best-practices/SKILL.md
 │   ├── tanstack-router-best-practices/SKILL.md
-│   └── tanstack-start-best-practices/SKILL.md
+│   ├── tanstack-start-best-practices/SKILL.md
+│   ├── tauri-capabilities-release/SKILL.md
+│   └── tauri-ipc-command/SKILL.md
 └── scripts/
     ├── init-ai.sh
     └── setup-global.sh

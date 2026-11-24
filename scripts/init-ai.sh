@@ -251,6 +251,13 @@ _init_ai_detect() {
     fi
   fi
 
+  if [ -f src-tauri/tauri.conf.json ] || [ -f src-tauri/Cargo.toml ] || { [ -f package.json ] && grep -q '"@tauri-apps/' package.json 2>/dev/null; }; then
+    [ -f "$kit_dir/rules/tauri-frontend.md" ] && _DETECTED_RULES+=("tauri-frontend")
+    [ -f "$kit_dir/rules/tauri-rust-security.md" ] && _DETECTED_RULES+=("tauri-rust-security")
+    [ -d "$kit_dir/skills/tauri-ipc-command" ] && _DETECTED_SKILLS+=("tauri-ipc-command")
+    [ -d "$kit_dir/skills/tauri-capabilities-release" ] && _DETECTED_SKILLS+=("tauri-capabilities-release")
+  fi
+
   if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
     if grep -qi 'fastapi' pyproject.toml requirements.txt 2>/dev/null; then
       [ -d "$kit_dir/stacks/fastapi" ] && _DETECTED_STACKS+=("fastapi")
