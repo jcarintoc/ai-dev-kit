@@ -41,6 +41,7 @@ ai-dev-kit/
 │   ├── vitest.md
 │   └── zod-validation.md
 ├── stacks/
+│   ├── expo/.agents/rules/stack-expo.md
 │   ├── express/.agents/rules/stack-express.md
 │   ├── fastapi/.agents/rules/stack-fastapi.md
 │   ├── nextjs/.agents/rules/stack-nextjs.md
@@ -108,7 +109,13 @@ init-ai -r typescript-strict, zod-validation
 # Install only optional skills (no AGENTS.md, BRAIN.md, ROADMAP.md, rules, or workflows)
 init-ai --skills supabase,prisma
 
-# Install the core Expo skill pack (or eas / expo-all)
+# Full Expo project setup (base docs, rules, workflows + stack-expo + all Expo/EAS skills)
+init-ai expo -s expo-all
+
+# Include base docs/rules/workflows with skills-only or rules-only mode
+init-ai --base -s expo-all
+
+# Install only the core Expo skill pack (no base files)
 init-ai -s expo eas
 
 # Stealth mode for existing team repositories (preserves existing files, hides new ones in .git/info/exclude)

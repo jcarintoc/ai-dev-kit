@@ -287,6 +287,7 @@ _init_ai_detect() {
   fi
 
   if { [ -f package.json ] && grep -q '"expo"' package.json 2>/dev/null; } || { [ -f app.json ] && grep -q '"expo"' app.json 2>/dev/null; }; then
+    [ -d "$kit_dir/stacks/expo" ] && _DETECTED_STACKS+=("expo")
     [ -d "$kit_dir/skills/expo-overview" ] && _DETECTED_SKILLS+=("expo")
     if [ -f eas.json ] && [ -d "$kit_dir/skills/eas-app-stores" ]; then
       _DETECTED_SKILLS+=("eas")
@@ -548,6 +549,7 @@ _init_ai_main() {
   local kit_dir="${AI_DEV_KIT_DIR:-$_AI_DEV_KIT_DEFAULT_DIR}"
   local local_only=false
   local force=false
+  local force_base=false
   local no_memory=false
   local auto_detect=false
   local mode="init"
@@ -589,7 +591,7 @@ _init_ai_main() {
     case "$1" in
       -h|--help)
         cat <<'EOF'
-Usage: init-ai [--local] [--no-memory] [--auto] [--force] [-r|--rule <name>] [--rules <a,b>] [-s|--skill <name>] [--skills <a,b>] [stack ...]
+Usage: init-ai [--base] [--local] [--no-memory] [--auto] [--force] [-r|--rule <name>] [--rules <a,b>] [-s|--skill <name>] [--skills <a,b>] [stack ...]
        init-ai list | --list
        init-ai status | --status
        init-ai update
@@ -600,6 +602,7 @@ Commands:
   update            Update kit-managed rules, workflows, and skills without touching project docs
 
 Options:
+  --base            Include base docs, rules, and workflows even when only passing -r / -s
   --local           Add untracked AI config paths to .git/info/exclude (stealth mode)
   --no-memory       Skip creating BRAIN.md, PROJECT-LOGS.md, and ROADMAP.md
   --auto            Auto-detect stacks, optional rules, and optional skills from project manifests
@@ -621,6 +624,10 @@ EOF
         ;;
       --status)
         mode="status"
+        list_context=""
+        ;;
+      --base)
+        force_base=true
         list_context=""
         ;;
       --local)
@@ -682,7 +689,7 @@ EOF
         return 1
         ;;
       *)
-        if [ "$list_context" = "skills" ] && [ ! -d "$kit_dir/stacks/$1" ] && _init_ai_is_skill_token "$kit_dir" "$1"; then
+        if [ "$list_context" = "skills" ] && _init_ai_is_skill_token "$kit_dir" "$1"; then
           skills+=("$1")
         elif [ "$list_context" = "rules" ] && [ ! -d "$kit_dir/stacks/$1" ] && [ -f "$kit_dir/rules/${1%.md}.md" ]; then
           rules+=("${1%.md}")
@@ -741,12 +748,12 @@ EOF
     else
       echo "Auto-detected stacks: ${stacks[*]:-(none)} | rules: ${rules[*]:-(none)} | skills: ${skills[*]:-(none)}"
     fi
-  elif [ ${#stacks[@]} -eq 0 ] && [ ${#rules[@]} -eq 0 ] && [ ${#skills[@]} -eq 0 ]; then
+  elif [ ${#stacks[@]} -eq 0 ] && [ ${#rules[@]} -eq 0 ] && [ ${#skills[@]} -eq 0 ] && [ "$force_base" = false ]; then
     stacks=("nextjs")
   fi
 
   local include_base=false
-  if [ ${#stacks[@]} -gt 0 ]; then
+  if [ ${#stacks[@]} -gt 0 ] || [ "$force_base" = true ] || [ "$auto_detect" = true ]; then
     include_base=true
   fi
 
@@ -866,9 +873,11 @@ EOF
     fi
   fi
 
-  if [ ${#stacks[@]} -gt 0 ] || [ ${#installed_rules[@]} -gt 0 ] || [ ${#installed_skills[@]} -gt 0 ]; then
+  if [ ${#stacks[@]} -gt 0 ] || [ "$include_base" = true ] || [ ${#installed_rules[@]} -gt 0 ] || [ ${#installed_skills[@]} -gt 0 ]; then
     if [ ${#stacks[@]} -gt 0 ]; then
       echo "AI Dev Kit initialized with stacks: ${stacks[*]}${installed_rules:+ | rules: ${installed_rules[*]}}${installed_skills:+ | skills: ${installed_skills[*]}}"
+    elif [ "$include_base" = true ]; then
+      echo "AI Dev Kit initialized with base${installed_rules:+ | rules: ${installed_rules[*]}}${installed_skills:+ | skills: ${installed_skills[*]}}"
     else
       echo "AI Dev Kit updated with${installed_rules:+ rules: ${installed_rules[*]}}${installed_rules:+${installed_skills:+ |}}${installed_skills:+ skills: ${installed_skills[*]}}"
     fi
