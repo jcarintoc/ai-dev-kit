@@ -66,12 +66,12 @@ _init_ai_copy_tree() {
     mkdir -p "$(dirname "$dest")"
     if [ -e "$dest" ] || [ -L "$dest" ]; then
       if [ "$force" = true ]; then
-        cp "$src_root/$rel" "$dest" || return 1
+        cp -p "$src_root/$rel" "$dest" || return 1
       else
         echo "Preserved existing ${dest#./}"
       fi
     else
-      cp "$src_root/$rel" "$dest" || return 1
+      cp -p "$src_root/$rel" "$dest" || return 1
     fi
   done < <(cd "$src_root" && find . -type f | sort)
 }
@@ -197,6 +197,12 @@ _init_ai_list() {
   fi
 
   echo ""
+  echo "Skill Packs (init-ai -s <pack>):"
+  _init_ai_print_entry "expo" "Core Expo app pack (overview, project-structure, router, native-ui, ui, design-system, data-fetching, animation, dev-client)"
+  _init_ai_print_entry "eas" "All EAS skills (app-stores, hosting, observe, simulator, update, update-insights, workflows)"
+  _init_ai_print_entry "expo-all" "All Expo + EAS skills (expo-* and eas-*)"
+
+  echo ""
   echo "Optional Skills (init-ai -s <name ...>):"
   if [ -d "$kit_dir/skills" ]; then
     for dir in "$kit_dir"/skills/*/; do
@@ -280,6 +286,13 @@ _init_ai_detect() {
     [ -d "$kit_dir/skills/tauri-capabilities-release" ] && _DETECTED_SKILLS+=("tauri-capabilities-release")
   fi
 
+  if { [ -f package.json ] && grep -q '"expo"' package.json 2>/dev/null; } || { [ -f app.json ] && grep -q '"expo"' app.json 2>/dev/null; }; then
+    [ -d "$kit_dir/skills/expo-overview" ] && _DETECTED_SKILLS+=("expo")
+    if [ -f eas.json ] && [ -d "$kit_dir/skills/eas-app-stores" ]; then
+      _DETECTED_SKILLS+=("eas")
+    fi
+  fi
+
   if [ -f pyproject.toml ] || [ -f requirements.txt ]; then
     if grep -qi 'fastapi' pyproject.toml requirements.txt 2>/dev/null; then
       [ -d "$kit_dir/stacks/fastapi" ] && _DETECTED_STACKS+=("fastapi")
@@ -304,7 +317,7 @@ _init_ai_update_file() {
   if cmp -s "$src" "$dest"; then
     echo "Up to date: $label"
   else
-    cp "$src" "$dest" || return 1
+    cp -p "$src" "$dest" || return 1
     echo "Updated: $label"
   fi
 }
@@ -358,7 +371,7 @@ _init_ai_update() {
           if [ -e ".agents/skills/$name/$file" ]; then
             _init_ai_update_file "$kit_dir/skills/$name/$file" ".agents/skills/$name/$file" ".agents/skills/$name/$file" || return 1
           else
-            cp "$kit_dir/skills/$name/$file" ".agents/skills/$name/$file" || return 1
+            cp -p "$kit_dir/skills/$name/$file" ".agents/skills/$name/$file" || return 1
             echo "Added: .agents/skills/$name/$file"
           fi
         done < <(cd "$kit_dir/skills/$name" && find . -type f | sort)
@@ -472,6 +485,63 @@ _init_ai_parse_csv_list() {
     esac
     [ -n "$item" ] && _PARSED_ITEMS+=("$item")
   done
+}
+
+_init_ai_is_skill_token() {
+  local kit_dir="$1"
+  local token="$2"
+  case "$token" in
+    expo|eas|expo-all) return 0 ;;
+  esac
+  [ -d "$kit_dir/skills/$token" ]
+}
+
+_init_ai_expand_skills() {
+  local kit_dir="$1"
+  local expanded=()
+  local token
+  local member
+  local dir
+
+  for token in "${skills[@]}"; do
+    case "$token" in
+      expo)
+        for member in \
+          expo-overview \
+          expo-project-structure \
+          expo-router \
+          expo-native-ui \
+          expo-ui \
+          expo-design-system \
+          expo-data-fetching \
+          expo-animation \
+          expo-dev-client; do
+          if [ -d "$kit_dir/skills/$member" ]; then
+            _init_ai_has_item "$member" "${expanded[@]}" || expanded+=("$member")
+          fi
+        done
+        ;;
+      eas)
+        for dir in "$kit_dir"/skills/eas-*/; do
+          [ -d "$dir" ] || continue
+          member="$(basename "$dir")"
+          _init_ai_has_item "$member" "${expanded[@]}" || expanded+=("$member")
+        done
+        ;;
+      expo-all)
+        for dir in "$kit_dir"/skills/expo-*/ "$kit_dir"/skills/eas-*/; do
+          [ -d "$dir" ] || continue
+          member="$(basename "$dir")"
+          _init_ai_has_item "$member" "${expanded[@]}" || expanded+=("$member")
+        done
+        ;;
+      *)
+        _init_ai_has_item "$token" "${expanded[@]}" || expanded+=("$token")
+        ;;
+    esac
+  done
+
+  skills=("${expanded[@]}")
 }
 
 _init_ai_main() {
@@ -612,7 +682,7 @@ EOF
         return 1
         ;;
       *)
-        if [ "$list_context" = "skills" ] && [ ! -d "$kit_dir/stacks/$1" ] && [ -d "$kit_dir/skills/$1" ]; then
+        if [ "$list_context" = "skills" ] && [ ! -d "$kit_dir/stacks/$1" ] && _init_ai_is_skill_token "$kit_dir" "$1"; then
           skills+=("$1")
         elif [ "$list_context" = "rules" ] && [ ! -d "$kit_dir/stacks/$1" ] && [ -f "$kit_dir/rules/${1%.md}.md" ]; then
           rules+=("${1%.md}")
@@ -744,6 +814,9 @@ EOF
   done
 
   # 4. Install requested optional project skills (skip any existing skill unless --force)
+  if [ ${#skills[@]} -gt 0 ]; then
+    _init_ai_expand_skills "$kit_dir"
+  fi
   local skill
   local installed_skills=()
   for skill in "${skills[@]}"; do

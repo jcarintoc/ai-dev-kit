@@ -46,6 +46,8 @@ ai-dev-kit/
 │   ├── nextjs/.agents/rules/stack-nextjs.md
 │   └── react-vite/.agents/rules/stack-react-vite.md
 ├── skills/                              # Optional per-project skills (not installed by default)
+│   ├── eas-*/SKILL.md                   # EAS Build, Update, Hosting, Observe, Simulator, Workflows (pack: eas)
+│   ├── expo-*/SKILL.md                  # Official Expo skills (core pack: expo, full pack: expo-all)
 │   ├── electron-ipc-bridge/SKILL.md
 │   ├── electron-packaging-hardening/SKILL.md
 │   ├── supabase/SKILL.md
@@ -105,6 +107,9 @@ init-ai -r typescript-strict, zod-validation
 
 # Install only optional skills (no AGENTS.md, BRAIN.md, ROADMAP.md, rules, or workflows)
 init-ai --skills supabase,prisma
+
+# Install the core Expo skill pack (or eas / expo-all)
+init-ai -s expo eas
 
 # Stealth mode for existing team repositories (preserves existing files, hides new ones in .git/info/exclude)
 init-ai --local nextjs express --skill supabase
