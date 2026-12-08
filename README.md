@@ -21,6 +21,7 @@ ai-dev-kit/
 │   └── .agents/
 │       ├── rules/
 │       │   ├── git-conventions.md
+│       │   ├── modular-files.md
 │       │   ├── security-baseline.md
 │       │   ├── ui-copy.md
 │       │   ├── ui-states.md
