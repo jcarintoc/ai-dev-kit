@@ -31,6 +31,7 @@ ai-dev-kit/
 │           └── feature-plan.md
 ├── rules/                               # Optional per-project rules (install via -r / --rules)
 │   ├── component-architecture.md
+│   ├── drizzle-orm.md
 │   ├── electron-ipc-security.md
 │   ├── electron-renderer.md
 │   ├── react-hook-form.md
@@ -48,6 +49,7 @@ ai-dev-kit/
 │   ├── nextjs/.agents/rules/stack-nextjs.md
 │   └── react-vite/.agents/rules/stack-react-vite.md
 ├── skills/                              # Optional per-project skills (not installed by default)
+│   ├── drizzle-orm/SKILL.md
 │   ├── eas-*/SKILL.md                   # EAS Build, Update, Hosting, Observe, Simulator, Workflows (pack: eas)
 │   ├── expo-*/SKILL.md                  # Official Expo skills (core pack: expo, full pack: expo-all)
 │   ├── electron-ipc-bridge/SKILL.md

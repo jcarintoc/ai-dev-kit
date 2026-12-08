@@ -287,6 +287,11 @@ _init_ai_detect() {
     [ -d "$kit_dir/skills/tauri-capabilities-release" ] && _DETECTED_SKILLS+=("tauri-capabilities-release")
   fi
 
+  if [ -f drizzle.config.ts ] || [ -f drizzle.config.js ] || [ -f drizzle.config.mjs ] || { [ -f package.json ] && grep -qE '"(drizzle-orm|drizzle-kit)"' package.json 2>/dev/null; }; then
+    [ -f "$kit_dir/rules/drizzle-orm.md" ] && _DETECTED_RULES+=("drizzle-orm")
+    [ -d "$kit_dir/skills/drizzle-orm" ] && _DETECTED_SKILLS+=("drizzle-orm")
+  fi
+
   if { [ -f package.json ] && grep -q '"expo"' package.json 2>/dev/null; } || { [ -f app.json ] && grep -q '"expo"' app.json 2>/dev/null; }; then
     [ -d "$kit_dir/stacks/expo" ] && _DETECTED_STACKS+=("expo")
     [ -d "$kit_dir/skills/expo-overview" ] && _DETECTED_SKILLS+=("expo")
