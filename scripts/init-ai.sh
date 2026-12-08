@@ -252,6 +252,7 @@ _init_ai_detect() {
     fi
     if grep -q '"zod"' package.json 2>/dev/null; then
       [ -f "$kit_dir/rules/zod-validation.md" ] && _DETECTED_RULES+=("zod-validation")
+      [ -d "$kit_dir/skills/zod-validation" ] && _DETECTED_SKILLS+=("zod-validation")
     fi
     if grep -q '"react-hook-form"' package.json 2>/dev/null; then
       [ -f "$kit_dir/rules/react-hook-form.md" ] && _DETECTED_RULES+=("react-hook-form")

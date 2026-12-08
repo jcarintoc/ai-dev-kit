@@ -59,7 +59,8 @@ ai-dev-kit/
 │   ├── tanstack-router-best-practices/SKILL.md
 │   ├── tanstack-start-best-practices/SKILL.md
 │   ├── tauri-capabilities-release/SKILL.md
-│   └── tauri-ipc-command/SKILL.md
+│   ├── tauri-ipc-command/SKILL.md
+│   └── zod-validation/SKILL.md
 └── scripts/
     ├── init-ai.sh
     └── setup-global.sh

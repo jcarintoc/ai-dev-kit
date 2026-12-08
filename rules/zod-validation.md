@@ -9,9 +9,10 @@ description: Zod schema design, boundary parsing, and inferred TypeScript types
 ## Core Constraints
 
 1. **Parse, don't cast:** Validate every untrusted payload (API route bodies, Server Action inputs, URL search params, external `fetch` JSON, `process.env`) with `Schema.safeParse(input)` instead of `input as MyType`.
-2. **Single source of truth for types:** Co-locate and export the runtime schema and inferred type (`export type CreateUserInput = z.infer<typeof CreateUserSchema>`); never maintain a parallel hand-written `interface`.
-3. **Constrain primitives explicitly:** Always add `.trim()`, `.min(1)`, `.max(...)`, `.email()`, `.url()`, or `.int().positive()` instead of bare `z.string()` / `z.number()` on user-controlled inputs.
-4. **Return structured field errors:** Use `result.error.flatten()` (or `z.flattenError(result.error)` in Zod v4) so forms and API callers receive deterministic field-level messages without leaking internal stack traces.
+2. **Reuse & compose schemas:** Derive `Create*`, `Update*`, and response schemas from a shared domain base schema via `.pick()`, `.omit()`, `.partial()`, and `.extend()`, and share primitive atoms (`EmailSchema`, `PaginationQuerySchema`) per domain rather than duplicating field rules.
+3. **Single source of truth for types:** Co-locate and export the runtime schema and inferred type (`export type CreateUserInput = z.infer<typeof CreateUserSchema>`); never maintain a parallel hand-written `interface`.
+4. **Constrain primitives & guard coercion:** Add `.trim()`, `.min(1)`, `.max(...)`, `.email()`, or `.int().positive()` instead of bare `z.string()` / `z.number()`. Never use `z.coerce.boolean()` on query strings (`"false"` -> `true`) or raw `z.coerce.number()` on empty-string inputs (`""` -> `0`).
+5. **Attach error paths & return field errors:** Pass `path: [...]` on `.refine()` / `.superRefine()` cross-field checks, and return `result.error.flatten()` (or `z.flattenError(result.error)` in Zod v4) without leaking stack traces.
 
 ## Bad vs. Good
 
